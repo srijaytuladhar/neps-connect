@@ -1,0 +1,11 @@
+.next
+src/generated
+src/components/ui
+package-lock.json
+AGENTS.md
+docs
+prisma/migrations
+playwright-report
+test-results
+next-env.d.ts
+.next-e2e

@@ -1,0 +1,335 @@
+// Models are added phase by phase. The end state is in docs/schema.draft.prisma.
+//
+// Every migration must also enable row-level security on the tables it creates
+// (src/lib/migrations.test.ts enforces this).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------- enums
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum DateSystem {
+  AD
+  BS
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+}
+
+enum DocumentKind {
+  CV
+}
+
+enum UploadPurpose {
+  AVATAR
+  COVER
+  COMPANY_LOGO
+  CV
+  POST_IMAGE
+  POST_PDF
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+}
+
+enum CompanySize {
+  S1_10
+  S11_50
+  S51_200
+  S201_500
+  S501_1000
+  S1000_PLUS
+}
+
+enum CompanyRole {
+  OWNER
+  ADMIN
+}
+
+// ---------------------------------------------------------------- accounts, profiles, companies
+
+model User {
+  id                 String     @id @default(cuid())
+  name               String     @db.VarChar(100)
+  username           String     @unique @db.VarChar(30)
+  email              String     @unique @db.VarChar(254)
+  emailVerified      DateTime?
+  image              String?    @db.VarChar(500) // Google avatar URL (Auth.js field)
+  passwordHash       String?    @db.VarChar(72)
+  role               UserRole   @default(USER)
+  headline           String?    @db.VarChar(160)
+  about              String?    @db.VarChar(2600)
+  phone              String?    @db.VarChar(14) // +97798XXXXXXXX, never public
+  avatarKey          String?    @db.VarChar(255)
+  coverKey           String?    @db.VarChar(255)
+  districtId         String?
+  municipality       String?    @db.VarChar(100)
+  currentCvId        String?    @unique
+  locale             String     @default("en") @db.VarChar(2)
+  dateSystem         DateSystem @default(AD)
+  emailNotifications Boolean    @default(true)
+  suspendedAt        DateTime?
+  deletedAt          DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  district  District? @relation(fields: [districtId], references: [id])
+  currentCv Document? @relation("CurrentCv", fields: [currentCvId], references: [id], onDelete: SetNull)
+
+  accounts    Account[]
+  sessions    Session[]
+  authTokens  AuthToken[]
+  documents   Document[]      @relation("OwnedDocuments")
+  uploads     PendingUpload[]
+  experiences Experience[]
+  educations  Education[]
+  skills      UserSkill[]
+  memberships CompanyMember[]
+
+  @@index([districtId])
+  @@index([deletedAt, suspendedAt])
+}
+
+model Account {
+  id                String   @id @default(cuid())
+  userId            String
+  type              String   @db.VarChar(32)
+  provider          String   @db.VarChar(32)
+  providerAccountId String   @db.VarChar(255)
+  refresh_token     String?  @db.VarChar(2048)
+  access_token      String?  @db.VarChar(2048)
+  expires_at        Int?
+  token_type        String?  @db.VarChar(32)
+  scope             String?  @db.VarChar(512)
+  id_token          String?  @db.VarChar(4096)
+  session_state     String?  @db.VarChar(255)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique @db.VarChar(128)
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expires])
+}
+
+// Email verification and password reset. Only the SHA-256 hash is stored.
+model AuthToken {
+  id        String        @id @default(cuid())
+  userId    String
+  type      AuthTokenType
+  tokenHash String        @unique @db.VarChar(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([expiresAt])
+}
+
+// Immutable CV files. Applications point at the exact file that was sent,
+// so replacing a profile CV never changes an old application.
+model Document {
+  id        String       @id @default(cuid())
+  ownerId   String
+  kind      DocumentKind @default(CV)
+  key       String       @unique @db.VarChar(255)
+  fileName  String       @db.VarChar(150)
+  sizeBytes Int
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  owner      User  @relation("OwnedDocuments", fields: [ownerId], references: [id], onDelete: Cascade)
+  currentFor User? @relation("CurrentCv")
+
+  @@index([ownerId])
+}
+
+// Presigned uploads waiting to be validated and finalised.
+model PendingUpload {
+  id        String        @id @default(cuid())
+  userId    String
+  companyId String? // set for company logos
+  purpose   UploadPurpose
+  key       String        @unique @db.VarChar(255)
+  expiresAt DateTime
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Experience {
+  id             String          @id @default(cuid())
+  userId         String
+  companyId      String?
+  companyName    String          @db.VarChar(120)
+  title          String          @db.VarChar(120)
+  employmentType EmploymentType?
+  startDate      DateTime        @db.Date
+  endDate        DateTime?       @db.Date
+  description    String?         @db.VarChar(2000)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([companyId])
+  @@index([companyName])
+}
+
+model Education {
+  id        String   @id @default(cuid())
+  userId    String
+  school    String   @db.VarChar(150)
+  degree    String?  @db.VarChar(100)
+  field     String?  @db.VarChar(100)
+  startYear Int?
+  endYear   Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([school])
+}
+
+model Skill {
+  id        String      @id @default(cuid())
+  name      String      @unique @db.VarChar(60)
+  users     UserSkill[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
+model UserSkill {
+  id        String   @id @default(cuid())
+  userId    String
+  skillId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillId])
+  @@index([skillId])
+}
+
+model Company {
+  id           String       @id @default(cuid())
+  name         String       @db.VarChar(120)
+  slug         String       @unique @db.VarChar(140)
+  about        String?      @db.VarChar(2600)
+  industry     String?      @db.VarChar(80)
+  size         CompanySize?
+  website      String?      @db.VarChar(255)
+  logoKey      String?      @db.VarChar(255)
+  districtId   String?
+  municipality String?      @db.VarChar(100)
+  verifiedAt   DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  district    District?       @relation(fields: [districtId], references: [id])
+  members     CompanyMember[]
+  experiences Experience[]
+
+  @@index([districtId])
+  @@index([industry])
+}
+
+model CompanyMember {
+  id        String      @id @default(cuid())
+  companyId String
+  userId    String
+  role      CompanyRole @default(ADMIN)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, userId])
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------- geography
+
+model Province {
+  id        String     @id @default(cuid())
+  code      Int        @unique // 1..7
+  nameEn    String     @db.VarChar(60)
+  nameNe    String     @db.VarChar(60)
+  districts District[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model District {
+  id         String    @id @default(cuid())
+  provinceId String
+  slug       String    @unique @db.VarChar(60)
+  nameEn     String    @db.VarChar(60)
+  nameNe     String    @db.VarChar(60)
+  province   Province  @relation(fields: [provinceId], references: [id])
+  users      User[]
+  companies  Company[]
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([provinceId])
+}
+
+// ---------------------------------------------------------------- infrastructure
+
+// Composite key instead of a cuid, so one ON CONFLICT upsert is atomic.
+model RateLimit {
+  key         String   @db.VarChar(160)
+  windowStart DateTime
+  count       Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+}

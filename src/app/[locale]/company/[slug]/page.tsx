@@ -1,0 +1,80 @@
+import { BadgeCheck } from "lucide-react";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { Avatar } from "@/components/avatar";
+import { Section } from "@/components/section";
+import { Button } from "@/components/ui/button";
+import { getCompanyBySlug, getMembershipRole } from "@/features/company/queries";
+import { canEditCompany } from "@/features/company/rules";
+import { Link } from "@/i18n/navigation";
+import { getCurrentUser } from "@/lib/auth/session";
+
+type Props = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const company = await getCompanyBySlug((await params).slug);
+  if (!company) return {};
+  const description = company.about?.slice(0, 160) ?? company.industry ?? undefined;
+
+  return {
+    title: company.name,
+    description,
+    alternates: { canonical: `/company/${company.slug}` },
+    openGraph: { title: company.name, description, url: `/company/${company.slug}` },
+  };
+}
+
+export default async function CompanyPage({ params }: Props) {
+  const company = await getCompanyBySlug((await params).slug);
+  if (!company) notFound();
+
+  const [viewer, t] = await Promise.all([getCurrentUser(), getTranslations("Company")]);
+  const role = viewer ? await getMembershipRole(company.id, viewer.id) : null;
+  const location = [
+    company.municipality,
+    company.district?.nameEn,
+    company.district?.province.nameEn,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <header className="space-y-3 rounded-xl border bg-card p-4 sm:p-6">
+        <Avatar name={company.name} avatarKey={company.logoKey} size={80} square />
+        <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold break-words">
+          {company.name}
+          {company.verifiedAt && <BadgeCheck className="size-5" aria-label={t("verified")} />}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {[company.industry, company.size && t(`sizes.${company.size}`), location]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+        {company.website && (
+          <a
+            href={company.website}
+            rel="nofollow noopener noreferrer"
+            target="_blank"
+            className="block text-sm break-all underline underline-offset-4"
+          >
+            {company.website}
+          </a>
+        )}
+        {canEditCompany(role) && (
+          <Button asChild variant="outline">
+            <Link href={`/company/${company.slug}/manage`}>{t("manage")}</Link>
+          </Button>
+        )}
+      </header>
+
+      {company.about && (
+        <Section title={t("about")}>
+          <p className="text-sm break-words whitespace-pre-line">{company.about}</p>
+        </Section>
+      )}
+      {/* Phase 3 adds followers and Phase 4 open jobs. */}
+    </div>
+  );
+}

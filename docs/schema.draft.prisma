@@ -1,0 +1,790 @@
+// NepsConnect: target schema (DRAFT, for review).
+// Migrations are added phase by phase; this is the end state.
+//
+// Added by hand in migration SQL, because Prisma cannot express them:
+//   * CREATE EXTENSION IF NOT EXISTS pg_trgm;
+//   * generated "searchVector" columns on User, Company, Job
+//   * CHECK constraints (ordered connection pair, salary range, 1 report target)
+//   * ALTER TABLE ... ENABLE ROW LEVEL SECURITY on every table (no policies)
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+// Prisma 7 keeps connection URLs out of the schema:
+//   prisma.config.ts   -> DIRECT_URL   (migrations)
+//   src/lib/db.ts      -> DATABASE_URL (runtime, @prisma/adapter-pg)
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------- enums
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum DateSystem {
+  AD
+  BS
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+}
+
+enum DocumentKind {
+  CV
+}
+
+enum UploadPurpose {
+  AVATAR
+  COVER
+  COMPANY_LOGO
+  CV
+  POST_IMAGE
+  POST_PDF
+}
+
+enum CompanySize {
+  S1_10
+  S11_50
+  S51_200
+  S201_500
+  S501_1000
+  S1000_PLUS
+}
+
+enum CompanyRole {
+  OWNER
+  ADMIN
+}
+
+enum ConnectionStatus {
+  PENDING
+  ACCEPTED
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+}
+
+enum WorkMode {
+  ONSITE
+  REMOTE
+  HYBRID
+}
+
+enum ExperienceLevel {
+  ENTRY
+  MID
+  SENIOR
+  LEAD
+}
+
+enum JobStatus {
+  OPEN
+  CLOSED
+}
+
+enum ApplicationStatus {
+  APPLIED
+  SHORTLISTED
+  INTERVIEW
+  OFFERED
+  REJECTED
+}
+
+enum MediaType {
+  IMAGE
+  PDF
+}
+
+enum ReactionType {
+  LIKE
+  CELEBRATE
+  SUPPORT
+}
+
+enum ReportTarget {
+  POST
+  USER
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  FAKE
+  INAPPROPRIATE
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+enum NotificationType {
+  CONNECTION_REQUEST
+  CONNECTION_ACCEPTED
+  APPLICATION_STATUS
+  POST_COMMENT
+  COMMENT_REPLY
+  POST_REACTION
+}
+
+// ---------------------------------------------------------------- auth
+
+model User {
+  id                 String                   @id @default(cuid())
+  name               String                   @db.VarChar(100)
+  username           String                   @unique @db.VarChar(30)
+  email              String                   @unique @db.VarChar(254)
+  emailVerified      DateTime?
+  image              String?                  @db.VarChar(500) // Google avatar URL (Auth.js field)
+  passwordHash       String?                  @db.VarChar(72)
+  role               UserRole                 @default(USER)
+  headline           String?                  @db.VarChar(160)
+  about              String?                  @db.VarChar(2600)
+  phone              String?                  @db.VarChar(14) // +97798XXXXXXXX, never public
+  avatarKey          String?                  @db.VarChar(255)
+  coverKey           String?                  @db.VarChar(255)
+  districtId         String?
+  municipality       String?                  @db.VarChar(100)
+  currentCvId        String?                  @unique
+  locale             String                   @default("en") @db.VarChar(2)
+  dateSystem         DateSystem               @default(AD)
+  emailNotifications Boolean                  @default(true)
+  suspendedAt        DateTime?
+  deletedAt          DateTime?
+  searchSkills       String?                  @db.VarChar(1000) // denormalised for full-text search
+  searchVector       Unsupported("tsvector")?
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+
+  district  District? @relation(fields: [districtId], references: [id])
+  currentCv Document? @relation("CurrentCv", fields: [currentCvId], references: [id], onDelete: SetNull)
+
+  accounts               Account[]
+  sessions               Session[]
+  authTokens             AuthToken[]
+  documents              Document[]                @relation("OwnedDocuments")
+  uploads                PendingUpload[]
+  experiences            Experience[]
+  educations             Education[]
+  skills                 UserSkill[]
+  memberships            CompanyMember[]
+  follows                CompanyFollow[]
+  connectionsAsA         Connection[]              @relation("ConnectionA")
+  connectionsAsB         Connection[]              @relation("ConnectionB")
+  connectionRequests     Connection[]              @relation("ConnectionRequester")
+  blocking               Block[]                   @relation("Blocker")
+  blockedBy              Block[]                   @relation("Blocked")
+  jobsCreated            Job[]
+  savedJobs              SavedJob[]
+  applications           Application[]
+  participations         ConversationParticipant[]
+  messages               Message[]
+  posts                  Post[]
+  reactions              Reaction[]
+  comments               Comment[]
+  reportsFiled           Report[]                  @relation("Reporter")
+  reportsAgainst         Report[]                  @relation("ReportedUser")
+  reportsResolved        Report[]                  @relation("Resolver")
+  notifications          Notification[]            @relation("Recipient")
+  triggeredNotifications Notification[]            @relation("Actor")
+
+  @@index([districtId])
+  @@index([deletedAt, suspendedAt])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([searchVector], type: Gin)
+}
+
+model Account {
+  id                String   @id @default(cuid())
+  userId            String
+  type              String   @db.VarChar(32)
+  provider          String   @db.VarChar(32)
+  providerAccountId String   @db.VarChar(255)
+  refresh_token     String?  @db.VarChar(2048)
+  access_token      String?  @db.VarChar(2048)
+  expires_at        Int?
+  token_type        String?  @db.VarChar(32)
+  scope             String?  @db.VarChar(512)
+  id_token          String?  @db.VarChar(4096)
+  session_state     String?  @db.VarChar(255)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique @db.VarChar(128)
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expires])
+}
+
+// Email verification and password reset. Only the SHA-256 hash is stored.
+model AuthToken {
+  id        String        @id @default(cuid())
+  userId    String
+  type      AuthTokenType
+  tokenHash String        @unique @db.VarChar(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------- geography
+
+model Province {
+  id        String     @id @default(cuid())
+  code      Int        @unique // 1..7
+  nameEn    String     @db.VarChar(60)
+  nameNe    String     @db.VarChar(60)
+  districts District[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model District {
+  id         String    @id @default(cuid())
+  provinceId String
+  slug       String    @unique @db.VarChar(60)
+  nameEn     String    @db.VarChar(60)
+  nameNe     String    @db.VarChar(60)
+  province   Province  @relation(fields: [provinceId], references: [id])
+  users      User[]
+  companies  Company[]
+  jobs       Job[]
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([provinceId])
+}
+
+// ---------------------------------------------------------------- files
+
+// Immutable CV files. Applications point at the exact file that was sent,
+// so replacing a profile CV never changes an old application.
+model Document {
+  id        String       @id @default(cuid())
+  ownerId   String
+  kind      DocumentKind @default(CV)
+  key       String       @unique @db.VarChar(255)
+  fileName  String       @db.VarChar(150)
+  sizeBytes Int
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  owner        User          @relation("OwnedDocuments", fields: [ownerId], references: [id], onDelete: Cascade)
+  currentFor   User?         @relation("CurrentCv")
+  applications Application[]
+
+  @@index([ownerId])
+}
+
+// Presigned uploads waiting to be validated and finalised.
+model PendingUpload {
+  id        String        @id @default(cuid())
+  userId    String
+  purpose   UploadPurpose
+  key       String        @unique @db.VarChar(255)
+  expiresAt DateTime
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------- profile
+
+model Experience {
+  id             String          @id @default(cuid())
+  userId         String
+  companyId      String?
+  companyName    String          @db.VarChar(120)
+  title          String          @db.VarChar(120)
+  employmentType EmploymentType?
+  startDate      DateTime        @db.Date
+  endDate        DateTime?       @db.Date
+  description    String?         @db.VarChar(2000)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([companyId])
+  @@index([companyName])
+}
+
+model Education {
+  id        String   @id @default(cuid())
+  userId    String
+  school    String   @db.VarChar(150)
+  degree    String?  @db.VarChar(100)
+  field     String?  @db.VarChar(100)
+  startYear Int?
+  endYear   Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([school])
+}
+
+model Skill {
+  id        String      @id @default(cuid())
+  name      String      @unique @db.VarChar(60)
+  users     UserSkill[]
+  jobs      JobSkill[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
+model UserSkill {
+  id        String   @id @default(cuid())
+  userId    String
+  skillId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillId])
+  @@index([skillId])
+}
+
+// ---------------------------------------------------------------- company
+
+model Company {
+  id           String                   @id @default(cuid())
+  name         String                   @db.VarChar(120)
+  slug         String                   @unique @db.VarChar(140)
+  about        String?                  @db.VarChar(2600)
+  industry     String?                  @db.VarChar(80)
+  size         CompanySize?
+  website      String?                  @db.VarChar(255)
+  logoKey      String?                  @db.VarChar(255)
+  districtId   String?
+  municipality String?                  @db.VarChar(100)
+  verifiedAt   DateTime?
+  searchVector Unsupported("tsvector")?
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+
+  district    District?       @relation(fields: [districtId], references: [id])
+  members     CompanyMember[]
+  followers   CompanyFollow[]
+  jobs        Job[]
+  posts       Post[]
+  experiences Experience[]
+
+  @@index([districtId])
+  @@index([industry])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([searchVector], type: Gin)
+}
+
+model CompanyMember {
+  id        String      @id @default(cuid())
+  companyId String
+  userId    String
+  role      CompanyRole @default(ADMIN)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, userId])
+  @@index([userId])
+}
+
+model CompanyFollow {
+  id        String   @id @default(cuid())
+  companyId String
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, companyId])
+  @@index([companyId])
+}
+
+// ---------------------------------------------------------------- network
+
+// One row per pair, stored with userAId < userBId.
+// Reject, withdraw and remove delete the row.
+model Connection {
+  id          String           @id @default(cuid())
+  userAId     String
+  userBId     String
+  requesterId String
+  status      ConnectionStatus @default(PENDING)
+  respondedAt DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  userA     User @relation("ConnectionA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB     User @relation("ConnectionB", fields: [userBId], references: [id], onDelete: Cascade)
+  requester User @relation("ConnectionRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+
+  @@unique([userAId, userBId])
+  @@index([userAId, status])
+  @@index([userBId, status])
+  @@index([requesterId, status])
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  blocker User @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+// ---------------------------------------------------------------- jobs
+
+model Job {
+  id              String                   @id @default(cuid())
+  companyId       String
+  createdById     String
+  title           String                   @db.VarChar(150)
+  slug            String                   @unique @db.VarChar(180)
+  descriptionHtml String                   @db.VarChar(20000) // sanitised on the server
+  descriptionText String                   @db.VarChar(10000) // plain text for search
+  skillsText      String?                  @db.VarChar(1000)
+  employmentType  EmploymentType
+  workMode        WorkMode
+  experienceLevel ExperienceLevel
+  districtId      String?
+  municipality    String?                  @db.VarChar(100)
+  salaryMin       Int? // NPR per month
+  salaryMax       Int?
+  salaryHidden    Boolean                  @default(false)
+  deadline        DateTime
+  status          JobStatus                @default(OPEN)
+  closedAt        DateTime?
+  searchVector    Unsupported("tsvector")?
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy    User          @relation(fields: [createdById], references: [id])
+  district     District?     @relation(fields: [districtId], references: [id])
+  skills       JobSkill[]
+  savedBy      SavedJob[]
+  applications Application[]
+
+  @@index([status, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([status, deadline])
+  @@index([companyId, status])
+  @@index([createdById])
+  @@index([districtId, status])
+  @@index([employmentType, status])
+  @@index([workMode, status])
+  @@index([experienceLevel, status])
+  @@index([salaryMin, salaryMax])
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([searchVector], type: Gin)
+}
+
+model JobSkill {
+  id        String   @id @default(cuid())
+  jobId     String
+  skillId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  job   Job   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, skillId])
+  @@index([skillId])
+}
+
+model SavedJob {
+  id        String   @id @default(cuid())
+  jobId     String
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+  @@index([jobId])
+}
+
+model Application {
+  id              String            @id @default(cuid())
+  jobId           String
+  userId          String
+  cvId            String
+  coverLetter     String?           @db.VarChar(3000)
+  status          ApplicationStatus @default(APPLIED)
+  statusChangedAt DateTime          @default(now())
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  job           Job            @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cv            Document       @relation(fields: [cvId], references: [id])
+  notifications Notification[]
+
+  @@unique([jobId, userId])
+  @@index([jobId, status, createdAt])
+  @@index([userId, createdAt])
+  @@index([cvId])
+}
+
+// ---------------------------------------------------------------- messaging
+
+model Conversation {
+  id            String   @id @default(cuid())
+  pairKey       String   @unique @db.VarChar(64) // "smallerUserId:largerUserId"
+  lastMessageAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  participants  ConversationParticipant[]
+  messages      Message[]
+  notifications Notification[]
+}
+
+model ConversationParticipant {
+  id                String    @id @default(cuid())
+  conversationId    String
+  userId            String
+  lastMessageAt     DateTime  @default(now()) // copied here for the inbox index
+  lastReadAt        DateTime?
+  unreadCount       Int       @default(0)
+  unreadSince       DateTime?
+  unreadEmailSentAt DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId, lastMessageAt(sort: Desc), conversationId])
+  @@index([unreadSince])
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String   @db.VarChar(4000)
+  clientNonce    String   @db.VarChar(36) // makes retries idempotent
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, clientNonce])
+  @@index([conversationId, createdAt(sort: Desc), id(sort: Desc)])
+}
+
+// ---------------------------------------------------------------- posts
+
+model Post {
+  id            String    @id @default(cuid())
+  authorId      String
+  companyId     String? // set when posted as a company page
+  repostOfId    String?
+  body          String?   @db.VarChar(3000)
+  reactionCount Int       @default(0)
+  commentCount  Int       @default(0)
+  repostCount   Int       @default(0)
+  hiddenAt      DateTime? // moderation
+  deletedAt     DateTime? // soft delete
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  author        User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  company       Company?       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  repostOf      Post?          @relation("Reposts", fields: [repostOfId], references: [id], onDelete: SetNull)
+  reposts       Post[]         @relation("Reposts")
+  media         PostMedia[]
+  reactions     Reaction[]
+  comments      Comment[]
+  reports       Report[]
+  notifications Notification[]
+
+  @@index([authorId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([companyId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([repostOfId])
+}
+
+model PostMedia {
+  id        String    @id @default(cuid())
+  postId    String
+  type      MediaType
+  key       String    @unique @db.VarChar(255)
+  fileName  String?   @db.VarChar(150)
+  width     Int?
+  height    Int?
+  position  Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, position])
+}
+
+model Reaction {
+  id        String       @id @default(cuid())
+  postId    String
+  userId    String
+  type      ReactionType
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([userId])
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  postId    String
+  authorId  String
+  parentId  String? // one level only, enforced in the action
+  body      String    @db.VarChar(1250)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  post          Post           @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author        User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent        Comment?       @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies       Comment[]      @relation("Replies")
+  notifications Notification[]
+
+  @@index([postId, parentId, createdAt, id])
+  @@index([authorId])
+  @@index([parentId])
+}
+
+// ---------------------------------------------------------------- moderation, notifications
+
+model Report {
+  id           String       @id @default(cuid())
+  reporterId   String
+  targetType   ReportTarget
+  postId       String?
+  targetUserId String?
+  reason       ReportReason
+  details      String?      @db.VarChar(1000)
+  status       ReportStatus @default(OPEN)
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  reporter   User  @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  post       Post? @relation(fields: [postId], references: [id], onDelete: Cascade)
+  targetUser User? @relation("ReportedUser", fields: [targetUserId], references: [id], onDelete: Cascade)
+  resolvedBy User? @relation("Resolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@unique([reporterId, postId])
+  @@unique([reporterId, targetUserId])
+  @@index([status, createdAt])
+  @@index([postId])
+  @@index([targetUserId])
+  @@index([resolvedById])
+}
+
+model Notification {
+  id             String           @id @default(cuid())
+  userId         String
+  actorId        String?
+  type           NotificationType
+  postId         String?
+  commentId      String?
+  applicationId  String?
+  conversationId String?
+  readAt         DateTime?
+  emailedAt      DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  user         User          @relation("Recipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor        User?         @relation("Actor", fields: [actorId], references: [id], onDelete: Cascade)
+  post         Post?         @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment      Comment?      @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  application  Application?  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([userId, readAt])
+  @@index([actorId])
+  @@index([postId])
+  @@index([commentId])
+  @@index([applicationId])
+  @@index([conversationId])
+}
+
+// ---------------------------------------------------------------- infrastructure
+
+// Composite key instead of a cuid, so one ON CONFLICT upsert is atomic.
+model RateLimit {
+  key         String   @db.VarChar(160)
+  windowStart DateTime
+  count       Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+}
