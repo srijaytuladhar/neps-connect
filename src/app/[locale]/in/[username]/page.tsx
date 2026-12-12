@@ -3,8 +3,17 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Avatar } from "@/components/avatar";
+import { ClientMessages } from "@/components/messages-provider";
 import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
+import { ConnectionActions } from "@/features/connection/components/connection-actions";
+import {
+  countConnections,
+  getIncomingRequestId,
+  getMutualCounts,
+  getRelationship,
+} from "@/features/connection/queries";
+import { isHidden } from "@/features/connection/rules";
 import { getPublicProfile, type PublicProfile } from "@/features/profile/queries";
 import { Link } from "@/i18n/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -48,6 +57,18 @@ export default async function ProfilePage({ params }: Props) {
   ]);
   const cover = publicUrl(profile.coverKey);
 
+  // Signed in, a blocked pair cannot see each other. Signed out, the page stays public.
+  const relationship = viewer ? await getRelationship(viewer.id, profile.id) : "none";
+  if (isHidden(relationship)) notFound();
+  const [connectionCount, mutual, requestId] = await Promise.all([
+    countConnections(profile.id),
+    viewer && relationship !== "self"
+      ? getMutualCounts(viewer.id, [profile.id]).then((m) => m.get(profile.id) ?? 0)
+      : 0,
+    viewer && relationship === "incoming" ? getIncomingRequestId(viewer.id, profile.id) : undefined,
+  ]);
+  const tc = await getTranslations("Connections");
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header className="overflow-hidden rounded-xl border bg-card">
@@ -75,6 +96,19 @@ export default async function ProfilePage({ params }: Props) {
           <h1 className="text-2xl font-semibold break-words">{profile.name}</h1>
           {profile.headline && <p className="break-words">{profile.headline}</p>}
           <p className="text-sm text-muted-foreground">{location(profile)}</p>
+          <p className="text-sm text-muted-foreground">
+            {tc("connectionCount", { count: connectionCount })}
+            {mutual > 0 && ` · ${tc("mutualOnProfile", { count: mutual })}`}
+          </p>
+          {viewer && relationship !== "self" && (
+            <ClientMessages namespaces={["Errors", "Connections"]}>
+              <ConnectionActions
+                userId={profile.id}
+                relationship={relationship}
+                connectionId={requestId}
+              />
+            </ClientMessages>
+          )}
           {viewer?.id === profile.id && (
             <Button asChild variant="outline">
               <Link href="/profile/edit">{t("editTitle")}</Link>

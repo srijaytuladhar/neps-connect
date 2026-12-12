@@ -246,5 +246,28 @@
       "no_such_user": "No user has that username.",
       "does_not_match": "That does not match your username."
     }
+  },
+  "Connections": {
+    "title": "My network",
+    "incoming": "Requests to you ({count})",
+    "connections": "Connections ({count})",
+    "sent": "Requests you sent ({count})",
+    "blockedTitle": "Blocked people",
+    "empty": "No connections yet. Open a profile and choose Connect.",
+    "mutual": "{count, plural, one {# mutual connection} other {# mutual connections}}",
+    "connect": "Connect",
+    "withdraw": "Withdraw request",
+    "accept": "Accept",
+    "reject": "Reject",
+    "remove": "Remove connection",
+    "confirmRemove": "Confirm remove",
+    "block": "Block",
+    "confirmBlock": "Confirm block",
+    "unblock": "Unblock",
+    "follow": "Follow",
+    "unfollow": "Unfollow",
+    "followers": "{count, plural, one {# follower} other {# followers}}",
+    "connectionCount": "{count, plural, one {# connection} other {# connections}}",
+    "mutualOnProfile": "{count, plural, one {# mutual connection} other {# mutual connections}}"
   }
 }

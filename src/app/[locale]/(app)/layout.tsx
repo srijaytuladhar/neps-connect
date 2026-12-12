@@ -12,7 +12,7 @@ export default async function SignedInLayout({ children }: { children: ReactNode
   const t = await getTranslations("Account");
 
   return (
-    <ClientMessages namespaces={["Errors", "Profile", "Company", "Upload"]}>
+    <ClientMessages namespaces={["Errors", "Profile", "Company", "Upload", "Connections"]}>
       {user && !user.emailVerified && (
         <div
           role="status"

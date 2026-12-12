@@ -3,8 +3,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Avatar } from "@/components/avatar";
+import { ClientMessages } from "@/components/messages-provider";
 import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
+import { FollowButton } from "@/features/connection/components/connection-actions";
+import { countFollowers, isFollowingCompany } from "@/features/connection/queries";
 import { getCompanyBySlug, getMembershipRole } from "@/features/company/queries";
 import { canEditCompany } from "@/features/company/rules";
 import { Link } from "@/i18n/navigation";
@@ -30,7 +33,12 @@ export default async function CompanyPage({ params }: Props) {
   if (!company) notFound();
 
   const [viewer, t] = await Promise.all([getCurrentUser(), getTranslations("Company")]);
-  const role = viewer ? await getMembershipRole(company.id, viewer.id) : null;
+  const [role, following, followers, tc] = await Promise.all([
+    viewer ? getMembershipRole(company.id, viewer.id) : null,
+    viewer ? isFollowingCompany(viewer.id, company.id) : false,
+    countFollowers(company.id),
+    getTranslations("Connections"),
+  ]);
   const location = [
     company.municipality,
     company.district?.nameEn,
@@ -62,6 +70,12 @@ export default async function CompanyPage({ params }: Props) {
             {company.website}
           </a>
         )}
+        <p className="text-sm text-muted-foreground">{tc("followers", { count: followers })}</p>
+        {viewer && (
+          <ClientMessages namespaces={["Errors", "Connections"]}>
+            <FollowButton companyId={company.id} following={following} />
+          </ClientMessages>
+        )}
         {canEditCompany(role) && (
           <Button asChild variant="outline">
             <Link href={`/company/${company.slug}/manage`}>{t("manage")}</Link>
@@ -74,7 +88,7 @@ export default async function CompanyPage({ params }: Props) {
           <p className="text-sm break-words whitespace-pre-line">{company.about}</p>
         </Section>
       )}
-      {/* Phase 3 adds followers and Phase 4 open jobs. */}
+      {/* Phase 4 adds open jobs. */}
     </div>
   );
 }

@@ -63,6 +63,11 @@ enum CompanyRole {
   ADMIN
 }
 
+enum ConnectionStatus {
+  PENDING
+  ACCEPTED
+}
+
 // ---------------------------------------------------------------- accounts, profiles, companies
 
 model User {
@@ -102,6 +107,12 @@ model User {
   educations  Education[]
   skills      UserSkill[]
   memberships CompanyMember[]
+
+  connectionsSent     Connection[]    @relation("ConnectionRequester")
+  connectionsReceived Connection[]    @relation("ConnectionAddressee")
+  blocksMade          Block[]         @relation("Blocker")
+  blocksReceived      Block[]         @relation("Blocked")
+  companyFollows      CompanyFollow[]
 
   @@index([districtId])
   @@index([deletedAt, suspendedAt])
@@ -273,6 +284,7 @@ model Company {
   district    District?       @relation(fields: [districtId], references: [id])
   members     CompanyMember[]
   experiences Experience[]
+  followers   CompanyFollow[]
 
   @@index([districtId])
   @@index([industry])
@@ -291,6 +303,52 @@ model CompanyMember {
 
   @@unique([companyId, userId])
   @@index([userId])
+}
+
+// ---------------------------------------------------------------- connections
+
+/// A request is deleted when it is rejected or withdrawn, so a person can ask again later.
+/// The migration adds a unique index on the unordered pair, so A to B and B to A cannot both exist.
+model Connection {
+  id          String           @id @default(cuid())
+  requesterId String
+  addresseeId String
+  status      ConnectionStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  requester User @relation("ConnectionRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("ConnectionAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId, status])
+  @@index([requesterId, status])
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker User @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+model CompanyFollow {
+  id        String   @id @default(cuid())
+  userId    String
+  companyId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, companyId])
+  @@index([companyId])
 }
 
 // ---------------------------------------------------------------- geography
