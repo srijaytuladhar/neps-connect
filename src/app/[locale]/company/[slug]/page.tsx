@@ -8,6 +8,8 @@ import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import { FollowButton } from "@/features/connection/components/connection-actions";
 import { countFollowers, isFollowingCompany } from "@/features/connection/queries";
+import { JobList } from "@/features/job/components/job-list";
+import { getOpenCompanyJobs } from "@/features/job/queries";
 import { getCompanyBySlug, getMembershipRole } from "@/features/company/queries";
 import { canEditCompany } from "@/features/company/rules";
 import { Link } from "@/i18n/navigation";
@@ -33,7 +35,9 @@ export default async function CompanyPage({ params }: Props) {
   if (!company) notFound();
 
   const [viewer, t] = await Promise.all([getCurrentUser(), getTranslations("Company")]);
-  const [role, following, followers, tc] = await Promise.all([
+  const [jobs, tj, role, following, followers, tc] = await Promise.all([
+    getOpenCompanyJobs(company.id),
+    getTranslations("Jobs"),
     viewer ? getMembershipRole(company.id, viewer.id) : null,
     viewer ? isFollowingCompany(viewer.id, company.id) : false,
     countFollowers(company.id),
@@ -88,7 +92,16 @@ export default async function CompanyPage({ params }: Props) {
           <p className="text-sm break-words whitespace-pre-line">{company.about}</p>
         </Section>
       )}
-      {/* Phase 4 adds open jobs. */}
+      {(jobs.length > 0 || canEditCompany(role)) && (
+        <Section title={tj("openJobs")}>
+          {canEditCompany(role) && (
+            <Button asChild variant="outline">
+              <Link href={`/company/${company.slug}/jobs`}>{tj("manageTitle")}</Link>
+            </Button>
+          )}
+          <JobList jobs={jobs} />
+        </Section>
+      )}
     </div>
   );
 }

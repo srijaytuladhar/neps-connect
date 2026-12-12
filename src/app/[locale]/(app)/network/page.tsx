@@ -3,8 +3,10 @@ import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
 import { Section } from "@/components/section";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ConnectionActions } from "@/features/connection/components/connection-actions";
-import { getNetwork } from "@/features/connection/queries";
+import { findPeople, getNetwork } from "@/features/connection/queries";
 import type { Relationship } from "@/features/connection/rules";
 import { Link } from "@/i18n/navigation";
 import { requireUser } from "@/lib/auth/session";
@@ -42,9 +44,17 @@ function Row({ person, note, children }: { person: Person; note?: string; childr
   );
 }
 
-export default async function NetworkPage() {
+type Props = { searchParams: Promise<{ q?: string | string[] }> };
+
+export default async function NetworkPage({ searchParams }: Props) {
   const user = await requireUser("/network");
-  const [t, network] = await Promise.all([getTranslations("Connections"), getNetwork(user.id)]);
+  const { q: raw } = await searchParams;
+  const q = typeof raw === "string" ? raw.trim().slice(0, 100) : "";
+  const [t, network, people] = await Promise.all([
+    getTranslations("Connections"),
+    getNetwork(user.id),
+    findPeople(user.id, q),
+  ]);
 
   const actions = (person: Person, relationship: Relationship, connectionId?: string) => (
     <ConnectionActions userId={person.id} relationship={relationship} connectionId={connectionId} />
@@ -53,6 +63,35 @@ export default async function NetworkPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <h1 className="text-2xl font-semibold">{t("title")}</h1>
+
+      <Section title={q ? t("results") : t("suggestions")}>
+        <form method="get" className="flex gap-2">
+          <Input
+            name="q"
+            type="search"
+            defaultValue={q}
+            maxLength={100}
+            aria-label={t("findPeople")}
+            placeholder={t("findPeople")}
+          />
+          <Button type="submit">{t("searchButton")}</Button>
+        </form>
+        {people.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{q ? t("noPeople") : t("noSuggestions")}</p>
+        ) : (
+          <ul className="space-y-4">
+            {people.map((p) => (
+              <Row
+                key={p.user.id}
+                person={p.user}
+                note={p.mutual > 0 ? t("mutual", { count: p.mutual }) : undefined}
+              >
+                {actions(p.user, p.relationship, p.connectionId)}
+              </Row>
+            ))}
+          </ul>
+        )}
+      </Section>
 
       {network.incoming.length > 0 && (
         <Section title={t("incoming", { count: network.incoming.length })}>

@@ -66,11 +66,15 @@ async function saveCv(userId: string, bytes: Uint8Array, fileName: string) {
   });
   await db().user.update({ where: { id: userId }, data: { currentCvId: document.id } });
 
-  // Phase 4 keeps CVs that a job application refers to.
-  if (previous.currentCv) {
-    await db().document.delete({ where: { id: previous.currentCv.id } });
-    await deleteObject("private", previous.currentCv.key);
-  }
+  if (previous.currentCv) await discardCv(previous.currentCv);
+}
+
+/** A CV that was sent with a job application is kept, so the employer can still read it. */
+async function discardCv(cv: { id: string; key: string }) {
+  const { count } = await db().document.deleteMany({
+    where: { id: cv.id, applications: { none: {} } },
+  });
+  if (count > 0) await deleteObject("private", cv.key);
 }
 
 async function saveImage(
@@ -130,8 +134,8 @@ export async function removeCv() {
       select: { currentCv: { select: { id: true, key: true } } },
     });
     if (currentCv) {
-      await db().document.delete({ where: { id: currentCv.id } });
-      await deleteObject("private", currentCv.key);
+      await db().user.update({ where: { id: user.id }, data: { currentCvId: null } });
+      await discardCv(currentCv);
     }
     revalidatePath("/", "layout");
     return undefined;

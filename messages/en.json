@@ -53,7 +53,9 @@
     "settings": "Settings",
     "verifyBanner": "Confirm {email} to create company pages. Check your inbox for the link.",
     "resend": "Send the link again",
-    "sent": "Email sent"
+    "sent": "Email sent",
+    "savedJobs": "Saved jobs",
+    "applications": "My applications"
   },
   "Auth": {
     "logIn": "Log in",
@@ -83,7 +85,9 @@
     "resetSent": "If an account exists for that email, a reset link is on its way.",
     "resetTitle": "Choose a new password",
     "changePassword": "Change password",
-    "passwordChanged": "Your password has been changed. You have been signed out everywhere."
+    "passwordChanged": "Your password has been changed. You have been signed out everywhere.",
+    "readyTitle": "You're all set",
+    "readyBody": "Log in with your email and password."
   },
   "Email": {
     "footer": "If you did not expect this email, you can ignore it.",
@@ -244,7 +248,9 @@
       "invalid_year": "Enter a year between 1950 and 2100.",
       "invalid_url": "Enter a web address such as https://example.com.",
       "no_such_user": "No user has that username.",
-      "does_not_match": "That does not match your username."
+      "does_not_match": "That does not match your username.",
+      "salary_order": "The maximum is below the minimum.",
+      "in_past": "Choose today or a later date."
     }
   },
   "Connections": {
@@ -268,6 +274,102 @@
     "unfollow": "Unfollow",
     "followers": "{count, plural, one {# follower} other {# followers}}",
     "connectionCount": "{count, plural, one {# connection} other {# connections}}",
-    "mutualOnProfile": "{count, plural, one {# mutual connection} other {# mutual connections}}"
+    "mutualOnProfile": "{count, plural, one {# mutual connection} other {# mutual connections}}",
+    "findPeople": "Find people by name or headline",
+    "searchButton": "Search",
+    "results": "Search results",
+    "suggestions": "People to connect with",
+    "noPeople": "Nobody matches that search.",
+    "noSuggestions": "No suggestions yet. New members will show up here."
+  },
+  "Jobs": {
+    "title": "Jobs",
+    "search": "Title, skill or keyword",
+    "searchButton": "Search",
+    "any": "Any",
+    "province": "Province",
+    "district": "District",
+    "municipality": "Municipality",
+    "type": "Job type",
+    "mode": "Work mode",
+    "level": "Experience level",
+    "minSalary": "Minimum salary (NPR per month)",
+    "noResults": "No open jobs match this search.",
+    "previous": "Previous",
+    "next": "Next",
+    "types": {
+      "FULL_TIME": "Full-time",
+      "PART_TIME": "Part-time",
+      "CONTRACT": "Contract",
+      "INTERNSHIP": "Internship"
+    },
+    "modes": {
+      "ONSITE": "On-site",
+      "REMOTE": "Remote",
+      "HYBRID": "Hybrid"
+    },
+    "levels": {
+      "ENTRY": "Entry level",
+      "MID": "Mid level",
+      "SENIOR": "Senior",
+      "LEAD": "Lead"
+    },
+    "perMonth": "{salary} per month",
+    "applyBy": "Apply by {date}",
+    "closed": "Closed",
+    "closedNote": "This job no longer takes applications.",
+    "description": "Description",
+    "skills": "Skills",
+    "skillsHint": "Separate with commas.",
+    "applyTitle": "Apply",
+    "apply": "Send application",
+    "logInToApply": "Log in to apply",
+    "applied": "You applied. Status: {status}",
+    "ownJob": "You manage this company.",
+    "verifyFirst": "Confirm your email address first.",
+    "needCv": "You need a CV to apply.",
+    "addCv": "Add your CV",
+    "usingCv": "Your CV: {name}",
+    "coverLetter": "Cover letter (optional)",
+    "save": "Save job",
+    "unsave": "Remove from saved",
+    "savedTitle": "Saved jobs",
+    "noSaved": "You have not saved any jobs.",
+    "applicationsTitle": "My applications",
+    "noApplications": "You have not applied to any jobs.",
+    "appliedOn": "Applied {date}",
+    "statuses": {
+      "APPLIED": "Applied",
+      "SHORTLISTED": "Shortlisted",
+      "INTERVIEW": "Interview",
+      "OFFERED": "Offered",
+      "REJECTED": "Not selected"
+    },
+    "move": {
+      "SHORTLISTED": "Shortlist",
+      "INTERVIEW": "Move to interview",
+      "OFFERED": "Make offer",
+      "REJECTED": "Reject"
+    },
+    "confirmReject": "Confirm reject",
+    "openJobs": "Open jobs",
+    "manageTitle": "Manage jobs",
+    "post": "Post a job",
+    "noJobs": "No jobs posted yet.",
+    "edit": "Edit job",
+    "close": "Close job",
+    "confirmClose": "Confirm close",
+    "reopen": "Reopen",
+    "newDeadline": "New deadline",
+    "applicants": "Applicants ({count})",
+    "applicantsTitle": "Applicants",
+    "noApplicants": "Nobody has applied yet.",
+    "jobTitle": "Job title",
+    "salaryMin": "Lowest salary (NPR per month)",
+    "salaryMax": "Highest salary (NPR per month)",
+    "salaryHidden": "Hide salary",
+    "deadline": "Last day to apply",
+    "publish": "Publish job",
+    "saveChanges": "Save changes"
   }
 }

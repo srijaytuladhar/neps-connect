@@ -6,6 +6,7 @@ import { publicAction, userAction, enforceRateLimit, ActionFailure } from "@/lib
 import { googleEnabled, signIn, signOut } from "@/lib/auth";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { createSession } from "@/lib/auth/session";
+import { emailVerificationRequired } from "@/lib/auth/verification";
 import { generateUsername } from "@/lib/auth/username";
 import { db } from "@/lib/db";
 import { appUrl, clientIp } from "@/lib/request";
@@ -40,13 +41,14 @@ export async function register(input: unknown) {
       after(() =>
         sendAuthEmail({ kind: "exists", to: email, url: `${base}/forgot-password`, locale }),
       );
-      return undefined;
+      return { confirmEmail: emailVerificationRequired() };
     }
 
     const user = await db().user.create({
       data: { name, email, passwordHash, username: await generateUsername(db(), name), locale },
       select: { id: true },
     });
+    if (!emailVerificationRequired()) return { confirmEmail: false };
     const token = await issueToken(db(), user.id, "EMAIL_VERIFY");
     after(() =>
       sendAuthEmail({
@@ -56,7 +58,7 @@ export async function register(input: unknown) {
         locale,
       }),
     );
-    return undefined;
+    return { confirmEmail: emailVerificationRequired() };
   });
 }
 

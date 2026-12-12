@@ -32,6 +32,8 @@ export function testEnvironment(): Record<string, string> {
     NEXT_PUBLIC_STORAGE_PUBLIC_URL: `${storage}/public-media`,
     NEXT_DIST_DIR: ".next-e2e",
     NEXT_TELEMETRY_DISABLED: "1",
+    // Off by default in the app; the tests cover the stricter setting.
+    REQUIRE_EMAIL_VERIFICATION: "true",
     // Optional: point the run at a real test project instead.
     ...read(".env.test"),
   };

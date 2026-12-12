@@ -2,8 +2,8 @@
 
 A professional network for Nepal. Next.js (App Router), Prisma, Supabase PostgreSQL and Storage.
 
-Build plan: [docs/PLAN.md](docs/PLAN.md). **Phases 1 and 2 of 8** are in place: accounts,
-profiles and company pages.
+Build plan: [docs/PLAN.md](docs/PLAN.md). **Phases 1 to 4 of 8** are in place: accounts,
+profiles, company pages, connections and jobs.
 
 ## Requirements
 

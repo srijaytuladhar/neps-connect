@@ -6,6 +6,7 @@ import { cache } from "react";
 import { db } from "../db";
 import { SESSION_COOKIE, SESSION_MAX_AGE_SEC, useSecureCookies } from "./cookie";
 import { auth } from "./index";
+import { emailVerificationRequired } from "./verification";
 
 async function loadCurrentUser() {
   // Anonymous visitors cost no database query.
@@ -14,7 +15,7 @@ async function loadCurrentUser() {
   const id = (await auth())?.user?.id;
   if (!id) return null;
 
-  return db().user.findFirst({
+  const user = await db().user.findFirst({
     where: { id, deletedAt: null, suspendedAt: null },
     select: {
       id: true,
@@ -27,6 +28,10 @@ async function loadCurrentUser() {
       avatarKey: true,
     },
   });
+
+  // With confirmation off everyone counts as confirmed. The stored value is left alone.
+  if (user && !emailVerificationRequired()) user.emailVerified ??= new Date();
+  return user;
 }
 
 /** The signed-in user, looked up once per request. */

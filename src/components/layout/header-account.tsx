@@ -39,6 +39,8 @@ export async function HeaderAccount() {
           href: `/company/${company.slug}`,
           label: company.name,
         })),
+        { href: "/jobs/saved", label: t("savedJobs") },
+        { href: "/applications", label: t("applications") },
         { href: "/company/new", label: t("createCompany") },
         { href: "/settings", label: t("settings") },
       ]}

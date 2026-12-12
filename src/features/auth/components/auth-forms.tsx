@@ -60,18 +60,20 @@ export function LoginForm({ next }: { next?: string }) {
 
 export function RegisterForm() {
   const t = useTranslations("Auth");
+  const [confirmEmail, setConfirmEmail] = useState(true);
   const { form, submit, error, saved, pending } = useActionForm({
     schema: registerSchema,
     action: register,
     defaultValues: { name: "", email: "", password: "" },
+    onSuccess: (data) => setConfirmEmail(data.confirmEmail),
   });
   const errors = form.formState.errors;
 
   if (saved) {
     return (
       <Notice>
-        <p className="font-medium">{t("checkEmailTitle")}</p>
-        <p>{t("checkEmailBody")}</p>
+        <p className="font-medium">{t(confirmEmail ? "checkEmailTitle" : "readyTitle")}</p>
+        <p>{t(confirmEmail ? "checkEmailBody" : "readyBody")}</p>
         <Link href="/login" className="underline underline-offset-4">
           {t("goToLogin")}
         </Link>

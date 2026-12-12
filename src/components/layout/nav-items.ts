@@ -11,7 +11,7 @@ export interface NavItem {
 export const navItems: NavItem[] = [
   { key: "feed", icon: Home },
   { key: "network", icon: Users, href: "/network" },
-  { key: "jobs", icon: Briefcase },
+  { key: "jobs", icon: Briefcase, href: "/jobs" },
   { key: "messages", icon: MessageSquare },
   { key: "notifications", icon: Bell },
 ];

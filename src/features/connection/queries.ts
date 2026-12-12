@@ -152,3 +152,59 @@ export async function getIncomingRequestId(viewerId: string, otherId: string) {
   });
   return found?.id;
 }
+
+/**
+ * People to connect with: those matching a search, or the newest members when there is
+ * none. Anyone already connected or asked is left out of the suggestions, and blocked
+ * people never appear. Email and phone are neither searched nor returned.
+ */
+export async function findPeople(viewerId: string, q: string) {
+  const match = { contains: q, mode: "insensitive" } as const;
+  const rows = await db().user.findMany({
+    where: {
+      ...active,
+      id: { not: viewerId },
+      blocksMade: { none: { blockedId: viewerId } },
+      blocksReceived: { none: { blockerId: viewerId } },
+      ...(q
+        ? { OR: [{ name: match }, { username: match }, { headline: match }] }
+        : {
+            connectionsSent: { none: { addresseeId: viewerId } },
+            connectionsReceived: { none: { requesterId: viewerId } },
+          }),
+    },
+    orderBy: q ? [{ name: "asc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "desc" }],
+    take: q ? 20 : 10,
+    select: {
+      ...person.select,
+      connectionsSent: {
+        where: { addresseeId: viewerId },
+        select: { id: true, requesterId: true, status: true },
+      },
+      connectionsReceived: {
+        where: { requesterId: viewerId },
+        select: { id: true, requesterId: true, status: true },
+      },
+    },
+  });
+  const mutual = await getMutualCounts(
+    viewerId,
+    rows.map((row) => row.id),
+  );
+
+  return rows.map(({ connectionsSent, connectionsReceived, ...user }) => {
+    const connection = connectionsSent[0] ?? connectionsReceived[0] ?? null;
+    return {
+      user,
+      connectionId: connection?.id,
+      relationship: relationshipOf({
+        viewerId,
+        otherId: user.id,
+        connection,
+        viewerBlocked: false,
+        otherBlocked: false,
+      }),
+      mutual: mutual.get(user.id) ?? 0,
+    };
+  });
+}

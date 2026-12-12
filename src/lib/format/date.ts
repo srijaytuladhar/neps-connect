@@ -28,3 +28,8 @@ export function currentMonth(now: Date = new Date()) {
     .format(now)
     .slice(0, 7);
 }
+
+/** A moment shown as a calendar day in Nepal. */
+export function formatDay(date: Date, locale: string) {
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: TIME_ZONE }).format(date);
+}

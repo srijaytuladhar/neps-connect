@@ -40,7 +40,14 @@ test("request, accept, mutual count, block and follow", async ({ browser }) => {
   const b = await member(browser);
   const c = await member(browser);
 
-  await connect(a.page, b);
+  // A finds B by name and asks to connect from the search results.
+  await a.page.goto("/network");
+  await a.page.getByLabel(en.Connections.findPeople).fill(b.person.name);
+  await button(a.page, en.Connections.searchButton).click();
+  await expect(a.page.getByRole("link", { name: b.person.name })).toBeVisible();
+  await button(a.page, en.Connections.connect).click();
+  await expect(button(a.page, en.Connections.withdraw).first()).toBeVisible();
+  await expectNoSidewaysScroll(a.page);
   await b.page.goto("/network");
   await expect(b.page.getByRole("link", { name: a.person.name })).toBeVisible();
   await button(b.page, en.Connections.accept).click();
