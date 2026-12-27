@@ -179,4 +179,5 @@ export interface State {
   pending: Pending[];
   /** Set once the long random feed has been added. */
   feedSeeded?: boolean;
+  profileViews?: { userId: string; viewerId: string; at: string }[];
 }

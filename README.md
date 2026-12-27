@@ -13,6 +13,8 @@ the browser's IndexedDB, and **Settings > Reset demo data** restores the sample 
 The other people and both companies are made up, and they answer messages and connection
 requests automatically.
 
+- On your phone or another computer on the same Wi-Fi, open the "Network" address that
+  `npm run dev` prints. Each device keeps its own separate demo data.
 - Code: `src/demo/`, plus the `*.demo.tsx` route files in `src/app/`.
 - To offer another login, set `canLogin: true` on a user in `src/demo/seed.ts`.
 - To run the Supabase app instead, set `NEXT_PUBLIC_DATA_SOURCE=supabase` in `.env` and

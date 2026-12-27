@@ -8,6 +8,7 @@ import { coverFor, ownCover } from "../art";
 import { connectionIds, mutualCount, standing } from "../select";
 import type { Session } from "../store";
 import { card, Empty, muted, SignedIn, UserAvatar } from "../ui";
+import { ProfileViewers, viewersOf } from "./analytics";
 import { ConnectionButtons } from "./network";
 
 export const monthLabel = (month: string | null) =>
@@ -61,6 +62,20 @@ function Profile(session: Session) {
           </div>
         </div>
       </section>
+
+      {user.id === me.id && (
+        <section className={`${card} space-y-4`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-medium">
+              Who viewed your profile ({viewersOf(s, me.id).length})
+            </h2>
+            <Link href="/analytics" className="text-sm underline">
+              See analytics
+            </Link>
+          </div>
+          <ProfileViewers s={s} me={me} />
+        </section>
+      )}
 
       {user.about && (
         <section className={`${card} space-y-2`}>

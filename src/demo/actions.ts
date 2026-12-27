@@ -3,6 +3,7 @@ import { nextStatuses, type ApplicationStatus } from "@/features/application/rul
 import { canSendRequest, relationshipOf } from "@/features/connection/rules";
 import { acceptsApplications } from "@/features/job/rules";
 import { slugify } from "@/lib/slug";
+import { addAnalytics } from "./analytics-data";
 import { coverFor } from "./art";
 import { addRandomFeed, randomText } from "./random-feed";
 import { canMessage, connectionIds, relationship } from "./select";
@@ -38,8 +39,13 @@ export const logout = () => (s: State) => {
   s.sessionUserId = null;
 };
 export const resetDemo = () => (s: State) => {
-  Object.assign(s, createSeed(), { sessionUserId: s.sessionUserId, feedSeeded: false });
+  Object.assign(s, createSeed(), {
+    sessionUserId: s.sessionUserId,
+    feedSeeded: false,
+    profileViews: undefined,
+  });
   addRandomFeed(s);
+  addAnalytics(s);
 };
 
 // ------------------------------------------------------------ profile

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { networkInterfaces } from "node:os";
 import createNextIntlPlugin from "next-intl/plugin";
 import { securityHeaders } from "./src/lib/security-headers";
 
@@ -19,7 +20,15 @@ const storageIsLocal = ["localhost", "127.0.0.1"].includes(storagePublic?.hostna
 // which brings back the database-backed routes. Each mode has its own route files.
 const demo = process.env.NEXT_PUBLIC_DATA_SOURCE !== "supabase";
 
+// This computer's own network addresses, so phones and other computers on the same
+// Wi-Fi can use the dev server. Read at start-up: restart after changing network.
+const lanAddresses = Object.values(networkInterfaces())
+  .flatMap((addresses) => addresses ?? [])
+  .filter((address) => address.family === "IPv4" && !address.internal)
+  .map((address) => address.address);
+
 const nextConfig: NextConfig = {
+  allowedDevOrigins: lanAddresses,
   poweredByHeader: false,
   pageExtensions: demo ? ["demo.tsx", "demo.ts"] : ["tsx", "ts"],
   // The end-to-end tests build into their own folder.

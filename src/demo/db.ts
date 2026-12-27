@@ -1,4 +1,5 @@
 // The temporary database: one record in the browser's IndexedDB.
+import { addAnalytics } from "./analytics-data";
 import { addRandomFeed } from "./random-feed";
 import { createSeed } from "./seed";
 import type { State } from "./types";
@@ -36,6 +37,7 @@ export async function transact(change?: (state: State) => void): Promise<State> 
         state = (request.result as State | undefined) ?? createSeed();
         // Also gives data saved before the long feed existed its posts, keeping the rest.
         addRandomFeed(state);
+        addAnalytics(state);
         // Older notifications pointed into the feed. Posts now have a page of their own.
         for (const n of state.notifications) n.href = n.href.replace("/feed#", "/posts/");
         change?.(state);

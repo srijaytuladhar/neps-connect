@@ -49,6 +49,7 @@ export function Header() {
     ? [
         { href: `/in/${me.username}`, label: "View profile" },
         { href: "/profile/edit", label: "Edit profile" },
+        { href: "/analytics", label: "Analytics" },
         ...companies.map((c) => ({ href: `/company/${c.slug}`, label: c.name })),
         { href: "/jobs/saved", label: "Saved jobs" },
         { href: "/applications", label: "My applications" },
