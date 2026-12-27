@@ -5,6 +5,21 @@ A professional network for Nepal. Next.js (App Router), Prisma, Supabase Postgre
 Build plan: [docs/PLAN.md](docs/PLAN.md). **Phases 1 to 4 of 8** are in place: accounts,
 profiles, company pages, connections and jobs.
 
+## Demo mode (the default)
+
+The app currently runs as a demo with no server database: `npm run dev`, open
+http://localhost:3000 and choose **Log in** next to Samir Shrestha. Everything is stored in
+the browser's IndexedDB, and **Settings > Reset demo data** restores the sample data.
+The other people and both companies are made up, and they answer messages and connection
+requests automatically.
+
+- Code: `src/demo/`, plus the `*.demo.tsx` route files in `src/app/`.
+- To offer another login, set `canLogin: true` on a user in `src/demo/seed.ts`.
+- To run the Supabase app instead, set `NEXT_PUBLIC_DATA_SOURCE=supabase` in `.env` and
+  restart (rebuild in production). Sections below describe that app.
+- Not in the demo: registration and passwords, email, Nepali and Bikram Sambat dates,
+  moderation and admin pages, and managing company admins.
+
 ## Requirements
 
 Node 22+, Docker Desktop (for Mailpit), and a free Supabase account.

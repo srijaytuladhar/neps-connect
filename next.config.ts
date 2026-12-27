@@ -15,8 +15,13 @@ const storagePublic = parse(process.env.NEXT_PUBLIC_STORAGE_PUBLIC_URL);
 const storageApi = parse(process.env.S3_ENDPOINT);
 const storageIsLocal = ["localhost", "127.0.0.1"].includes(storagePublic?.hostname ?? "");
 
+// The app runs as a browser-only demo (src/demo) unless this is set to "supabase",
+// which brings back the database-backed routes. Each mode has its own route files.
+const demo = process.env.NEXT_PUBLIC_DATA_SOURCE !== "supabase";
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  pageExtensions: demo ? ["demo.tsx", "demo.ts"] : ["tsx", "ts"],
   // The end-to-end tests build into their own folder.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   images: {

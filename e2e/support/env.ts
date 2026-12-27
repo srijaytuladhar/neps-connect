@@ -18,6 +18,8 @@ export function testEnvironment(): Record<string, string> {
 
   return {
     ...Object.fromEntries(names.map((name) => [name, ""])),
+    // The tests cover the database-backed app, not the browser demo.
+    NEXT_PUBLIC_DATA_SOURCE: "supabase",
     DATABASE_URL: database,
     DIRECT_URL: database,
     NEXT_PUBLIC_APP_URL: `http://localhost:${APP_PORT}`,
