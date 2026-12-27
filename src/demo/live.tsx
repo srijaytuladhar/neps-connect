@@ -3,8 +3,9 @@
 // Things that happen while you watch: new posts arrive, and new notifications pop up.
 import { X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { markNotificationsRead, publishRandomPost } from "./actions";
+import { chime, unlockSound } from "./sound";
 import { currentUser, useStore } from "./store";
 import { card, UserAvatar } from "./ui";
 
@@ -46,6 +47,31 @@ export function Live() {
     const timer = setTimeout(() => setDismissed(shownId), TOAST_MS);
     return () => clearTimeout(timer);
   }, [shownId]);
+
+  useEffect(() => {
+    window.addEventListener("pointerdown", unlockSound);
+    window.addEventListener("keydown", unlockSound);
+    return () => {
+      window.removeEventListener("pointerdown", unlockSound);
+      window.removeEventListener("keydown", unlockSound);
+    };
+  }, []);
+
+  // Chime once for each new notification or incoming message.
+  const mine = new Set(
+    state?.conversations.filter((c) => myId && c.memberIds.includes(myId)).map((c) => c.id),
+  );
+  const newest = [
+    ...(state?.notifications.filter((n) => n.userId === myId) ?? []),
+    ...(state?.messages.filter((m) => mine.has(m.conversationId) && m.senderId !== myId) ?? []),
+  ].reduce((latest, item) => (item.createdAt > latest ? item.createdAt : latest), openedAt);
+  const heard = useRef(openedAt);
+
+  useEffect(() => {
+    if (newest <= heard.current) return;
+    heard.current = newest;
+    chime();
+  }, [newest]);
 
   const actor = shown && state?.users.find((u) => u.id === shown.actorId);
 
